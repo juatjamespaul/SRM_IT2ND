@@ -3,7 +3,6 @@ package com.scc.ui;
 
 import com.scc.dao.UserDao;
 import com.scc.dao.ActivityLogDao;
-import com.scc.model.User;
 
 import java.util.Scanner;
 
@@ -13,8 +12,9 @@ public class Authentication {
     private final ActivityLogDao activityLogDao;
     private final Scanner sc;
 
+    // Only three account roles
     private final String[] ROLES = {
-            "ADMIN", "TEACHER", "STUDENT", "STAFF"
+            "ADMIN", "TEACHER", "STUDENT"
     };
 
     public Authentication(UserDao userDao,
@@ -26,12 +26,12 @@ public class Authentication {
         this.sc = sc;
     }
 
-    // MAIN LOGIN AND REGISTRATION MENU
+    // MAIN MENU
     public void start() {
 
         while (true) {
 
-            System.out.println("\n===== STUDENT RECORD MANAGEMENT SYSTEM =====");
+            System.out.println("\n===== STUDENT SERVICE QUEUE MANAGEMENT SYSTEM =====");
             System.out.println("1. Login");
             System.out.println("2. Register");
             System.out.println("3. Exit");
@@ -50,7 +50,7 @@ public class Authentication {
                     break;
 
                 case 3:
-                    System.out.println("Thank you for using the system!");
+                    System.out.println("Thank you for using SSQMS!");
                     return;
 
                 default:
@@ -73,7 +73,9 @@ public class Authentication {
         String role = userDao.loginUser(username, password);
 
         if (role == null) {
-            System.out.println("Invalid username/password or account not approved!");
+            System.out.println(
+                    "Invalid username/password or account not approved!"
+            );
             return;
         }
 
@@ -103,7 +105,9 @@ public class Authentication {
         String password = sc.nextLine();
 
         if (username.isBlank() || password.isBlank()) {
-            System.out.println("Username and password cannot be empty!");
+            System.out.println(
+                    "Username and password cannot be empty!"
+            );
             return;
         }
 
@@ -128,7 +132,9 @@ public class Authentication {
             int userId = userDao.getUserIdByUsername(username);
 
             System.out.println("\nRegistration successful!");
-            System.out.println("Your account is waiting for admin approval.");
+            System.out.println(
+                    "Your account is waiting for admin approval."
+            );
 
             activityLogDao.logAction(
                     userId,
@@ -137,7 +143,9 @@ public class Authentication {
             );
 
         } else {
-            System.out.println("Registration failed! Username may already exist.");
+            System.out.println(
+                    "Registration failed! Username may already exist."
+            );
         }
     }
 
@@ -168,14 +176,6 @@ public class Authentication {
                 new StudentMenu(
                         userDao,
                         activityLogDao,
-                        sc,
-                        username
-                ).show();
-                break;
-
-            case "STAFF":
-                new StaffMenu(
-                        userDao,
                         sc,
                         username
                 ).show();
