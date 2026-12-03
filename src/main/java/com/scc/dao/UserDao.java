@@ -2,154 +2,178 @@ package com.scc.dao;
 
 import com.scc.model.User;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.sql.*;
 import java.util.ArrayList;
 import java.util.List;
 
 public class UserDao {
 
     public boolean registerUser(String username, String password, String role) {
-        String sql = "INSERT INTO users (username, password, role, status) VALUES (?, ?, ?, 'PENDING')";
+        String sql = """
+            INSERT INTO users (username, password, role, status)
+            VALUES (?, ?, ?, 'PENDING')
+            """;
 
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
-            pstmt.setString(1, username);
-            pstmt.setString(2, password);
-            pstmt.setString(3, role.toUpperCase());
-            pstmt.executeUpdate();
-            return true;
+            ps.setString(1, username);
+            ps.setString(2, password);
+            ps.setString(3, role.toUpperCase());
+
+            return ps.executeUpdate() > 0;
 
         } catch (SQLException e) {
-            System.err.println("Registration failed: " + e.getMessage());
+            System.out.println("Registration error: " + e.getMessage());
             return false;
         }
     }
 
-    /** Returns the user's role if credentials are valid and the account is APPROVED, else null. */
     public String loginUser(String username, String password) {
-        String sql = "SELECT role FROM users WHERE username = ? AND password = ? AND status = 'APPROVED'";
+        String sql = """
+            SELECT role FROM users
+            WHERE username = ? AND password = ? AND status = 'APPROVED'
+            """;
 
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
-            pstmt.setString(1, username);
-            pstmt.setString(2, password);
+            ps.setString(1, username);
+            ps.setString(2, password);
 
-            try (ResultSet rs = pstmt.executeQuery()) {
+            try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     return rs.getString("role");
                 }
             }
+
         } catch (SQLException e) {
-            System.err.println("Login error: " + e.getMessage());
+            System.out.println("Login error: " + e.getMessage());
         }
+
         return null;
     }
 
-    /** All registered accounts regardless of role or status. */
-    public List<User> getAllUsers() {
-        String sql = "SELECT id, username, password, role, status FROM users ORDER BY id";
-        List<User> users = new ArrayList<>();
+    public int getUserIdByUsername(String username) {
+        String sql = "SELECT user_id FROM users WHERE username = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql);
-             ResultSet rs = pstmt.executeQuery()) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, username);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("user_id");
+                }
+            }
+
+        } catch (SQLException e) {
+            System.out.println("User ID error: " + e.getMessage());
+        }
+
+        return -1;
+    }
+
+    public List<User> getAllUsers() {
+        List<User> users = new ArrayList<>();
+        String sql = "SELECT * FROM users ORDER BY user_id";
+
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
 
             while (rs.next()) {
                 users.add(mapUser(rs));
             }
+
         } catch (SQLException e) {
-            System.err.println("Failed to load users: " + e.getMessage());
+            System.out.println("View users error: " + e.getMessage());
         }
+
         return users;
     }
 
-    /** All accounts (any role) still waiting for approval. */
     public List<User> getPendingUsers() {
-        String sql = "SELECT id, username, password, role, status FROM users WHERE status = ? ORDER BY id";
         List<User> users = new ArrayList<>();
+        String sql = """
+            SELECT * FROM users
+            WHERE status = 'PENDING'
+            ORDER BY user_id
+            """;
 
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
 
-            pstmt.setString(1, "PENDING");
-
-            try (ResultSet rs = pstmt.executeQuery()) {
-                while (rs.next()) {
-                    users.add(mapUser(rs));
-                }
+            while (rs.next()) {
+                users.add(mapUser(rs));
             }
+
         } catch (SQLException e) {
-            System.err.println("Failed to load pending users: " + e.getMessage());
+            System.out.println("Pending users error: " + e.getMessage());
         }
+
         return users;
     }
 
-    /** Changes status from PENDING to APPROVED. Returns true if a row was updated. */
     public boolean approveUser(int userId) {
-        String sql = "UPDATE users SET status = 'APPROVED' WHERE id = ?;";
+        String sql = "UPDATE users SET status = 'APPROVED' WHERE user_id = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
-            pstmt.setInt(1, userId);
-            return pstmt.executeUpdate() > 0;
+            ps.setInt(1, userId);
+            return ps.executeUpdate() > 0;
 
         } catch (SQLException e) {
-            System.err.println("Approval failed: " + e.getMessage());
+            System.out.println("Approval error: " + e.getMessage());
             return false;
         }
     }
 
-    // ===================== NEW (update-user requirement) =====================
+    public boolean updateUserRoleAndStatus(
+            int userId, String newRole, String newStatus) {
 
-    /** Changes only the role and the status of one user. Inputs are converted to uppercase. */
-    public boolean updateUserRoleAndStatus(int userId, String newRole, String newStatus) {
-        String sql = "UPDATE users SET role = ?, status = ? WHERE id = ?;";
+        String sql = """
+            UPDATE users
+            SET role = ?, status = ?
+            WHERE user_id = ?
+            """;
 
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
-            pstmt.setString(1, newRole.toUpperCase());
-            pstmt.setString(2, newStatus.toUpperCase());
-            pstmt.setInt(3, userId);
-            return pstmt.executeUpdate() > 0;
+            ps.setString(1, newRole.toUpperCase());
+            ps.setString(2, newStatus.toUpperCase());
+            ps.setInt(3, userId);
+
+            return ps.executeUpdate() > 0;
 
         } catch (SQLException e) {
-            System.err.println("Update failed: " + e.getMessage());
+            System.out.println("Update user error: " + e.getMessage());
             return false;
         }
     }
 
-    /** Finds the id of the logged-in user (used for the self-edit restriction). Returns -1 if not found. */
-    public int getUserIdByUsername(String username) {
-        String sql = "SELECT id FROM users WHERE username = ?";
+    public boolean deleteUser(int userId) {
+        String sql = "DELETE FROM users WHERE user_id = ?";
 
         try (Connection conn = DatabaseConnection.getConnection();
-             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+             PreparedStatement ps = conn.prepareStatement(sql)) {
 
-            pstmt.setString(1, username);
+            ps.setInt(1, userId);
+            return ps.executeUpdate() > 0;
 
-            try (ResultSet rs = pstmt.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt("id");
-                }
-            }
         } catch (SQLException e) {
-            System.err.println("Failed to find user: " + e.getMessage());
+            System.out.println("Delete user error: " + e.getMessage());
+            return false;
         }
-        return -1;
     }
-
-    // =========================================================================
 
     private User mapUser(ResultSet rs) throws SQLException {
         return new User(
-                rs.getInt("id"),
+                rs.getInt("user_id"),
                 rs.getString("username"),
                 rs.getString("password"),
                 rs.getString("role"),

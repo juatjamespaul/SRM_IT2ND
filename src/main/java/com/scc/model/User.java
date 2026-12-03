@@ -6,12 +6,4 @@ public record User(
         String password,
         String role,
         String status
-) {
-    @Override
-    public String toString() {
-        return String.format(
-                "[%d] %s (%s) - status: %s",
-                id, username, role, status
-        );
-    }
-}
+) {}

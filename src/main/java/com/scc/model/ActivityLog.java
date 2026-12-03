@@ -6,5 +6,4 @@ public record ActivityLog(
         String actionType,
         String description,
         String timestamp
-) {
-}
+) {}

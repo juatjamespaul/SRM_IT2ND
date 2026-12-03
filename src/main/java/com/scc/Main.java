@@ -8,18 +8,20 @@ import com.scc.ui.Authentication;
 import java.util.Scanner;
 
 public class Main {
+
     public static void main(String[] args) {
 
-        // 1. Initialize database
         DatabaseInitializer.initialize();
 
-        // 2. Instantiate shared DAOs & utilities (one instance each)
         Scanner sc = new Scanner(System.in);
+
         UserDao userDao = new UserDao();
         ActivityLogDao activityLogDao = new ActivityLogDao();
 
-        // 3. Delegate everything else
-        new Authentication(userDao, activityLogDao, sc).start();
+        Authentication authentication =
+                new Authentication(userDao, activityLogDao, sc);
+
+        authentication.start();
 
         sc.close();
     }
